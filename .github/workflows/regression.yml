@@ -1,0 +1,81 @@
+name: NetProbe Regression
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  functional-and-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run functional + regression suites
+        run: |
+          python -m robot --outputdir reports robot/functional/ robot/regression/
+
+      - name: Upload Robot Framework report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: robot-report
+          path: |
+            reports/report.html
+            reports/log.html
+            reports/output.xml
+            reports/fault-reports/
+
+  resilience:
+    # GitHub-hosted ubuntu runners have root, so this is the one place the
+    # fault-injection (tc netem) tests actually execute, not just SKIP.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run resilience suite (packet loss / latency / jitter)
+        run: |
+          sudo -E python -m robot --outputdir reports/resilience robot/resilience/
+
+      - name: Upload resilience report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: robot-resilience-report
+          path: reports/resilience/
+
+  docker-lab:
+    # Builds and runs the full 3-container client/router/server topology
+    # and runs the suite through the router, closer to the "real equipment
+    # environment" the JD describes than the localhost fixture run above.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and run the docker lab
+        run: |
+          cd docker
+          docker compose build
+          docker compose up --abort-on-container-exit --exit-code-from client
+
+      - name: Upload docker lab report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: robot-docker-lab-report
+          path: reports/

@@ -1,0 +1,7 @@
+FROM python:3.12-slim
+WORKDIR /app
+COPY fixtures/tcp_echo_server.py fixtures/http_server.py fixtures/mock_dns_server.py ./
+COPY docker/entrypoint-server.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+EXPOSE 9001/tcp 9002/tcp 9053/udp
+ENTRYPOINT ["/entrypoint.sh"]

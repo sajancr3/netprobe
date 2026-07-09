@@ -1,0 +1,12 @@
+FROM python:3.12-slim
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    iproute2 iptables && rm -rf /var/lib/apt/lists/*
+WORKDIR /netprobe
+COPY libs/ ./libs/
+COPY fixtures/fixtures_manager.py ./fixtures/
+COPY robot/ ./robot/
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+COPY docker/entrypoint-client.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+ENTRYPOINT ["/entrypoint.sh"]

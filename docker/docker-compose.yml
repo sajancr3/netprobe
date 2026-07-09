@@ -1,0 +1,63 @@
+version: "3.9"
+
+# Three-node test lab: client -> router -> server, the same shape as a
+# customer-close end-to-end test lab with real equipment in between.
+# Fault injection (tc netem) targets the router's server-facing interface,
+# see docs/architecture.md for the full topology diagram and README.md for
+# the exact commands to run functional, regression, and resilience suites.
+
+networks:
+  client_net:
+    ipam:
+      config:
+        - subnet: 10.60.1.0/24
+  server_net:
+    ipam:
+      config:
+        - subnet: 10.60.2.0/24
+
+services:
+  server:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.server
+    container_name: netprobe-server
+    environment:
+      - NETPROBE_HOST=0.0.0.0
+    networks:
+      server_net:
+        ipv4_address: 10.60.2.10
+
+  router:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.router
+    container_name: netprobe-router
+    cap_add:
+      - NET_ADMIN
+    networks:
+      client_net:
+        ipv4_address: 10.60.1.254
+      server_net:
+        ipv4_address: 10.60.2.254
+    depends_on:
+      - server
+
+  client:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.client
+    container_name: netprobe-client
+    cap_add:
+      - NET_ADMIN
+    environment:
+      - SERVER_NET_CIDR=10.60.2.0/24
+      - ROUTER_IP=10.60.1.254
+    networks:
+      client_net:
+        ipv4_address: 10.60.1.10
+    volumes:
+      - ../reports:/netprobe/reports
+    depends_on:
+      - router
+      - server
